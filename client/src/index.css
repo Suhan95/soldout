@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg-black: #0A0A0A;
+  --color-bg-charcoal: #161616;
+  --color-border-dark: #2B2B2B;
+  --color-accent-gold: #F5B301;
+  --color-text-white: #FFFFFF;
+  --color-text-muted: #A8A8A8;
+  --color-status-green: #22C55E;
+  --color-status-red: #EF4444;
+
+  --font-sans: "Poppins", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Bebas Neue", "Oswald", sans-serif;
+}
+
+:root {
+  --bg-page: #F5F5F5;
+  --bg-card: #FFFFFF;
+  --border-subtle: #E2E2E2;
+  --text-primary: #0A0A0A;
+  --text-muted: #5F5F5F;
+  --accent-yellow: #F5B301;
+  --accent-text: #855800;
+  --status-green: #22C55E;
+  --status-red: #EF4444;
+  --bg-black: #F5F5F5;
+  --bg-charcoal: #FFFFFF;
+  --border-dark: #E2E2E2;
+  --accent-gold: #F5B301;
+  --text-white: #0A0A0A;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-page: #0A0A0A;
+  --bg-card: #161616;
+  --border-subtle: #2B2B2B;
+  --text-primary: #FFFFFF;
+  --text-muted: #A8A8A8;
+  --accent-yellow: #F5B301;
+  --accent-text: #F5B301;
+  --status-green: #22C55E;
+  --status-red: #EF4444;
+  --bg-black: #0A0A0A;
+  --bg-charcoal: #161616;
+  --border-dark: #2B2B2B;
+  --accent-gold: #F5B301;
+  --text-white: #FFFFFF;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .dark input,
+  .dark select,
+  .dark textarea {
+    color-scheme: dark;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.theme-bg {
+  background-color: var(--bg-page);
+}
+
+.theme-card {
+  background-color: var(--bg-card);
+  border-color: var(--border-subtle);
+}
+
+.theme-text {
+  color: var(--text-primary);
+}
+
+.theme-muted {
+  color: var(--text-muted);
+}
+
+.theme-accent-text {
+  color: var(--accent-text);
+}
+
+.gold-glow {
+  text-shadow: 0 0 24px rgba(245, 179, 1, 0.45), 0 0 8px rgba(245, 179, 1, 0.25);
+}
+
+.gold-border-glow {
+  box-shadow: 0 0 0 1px rgba(245, 179, 1, 0.35), 0 10px 30px -10px rgba(245, 179, 1, 0.2);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-page);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #F5B301;
+}
