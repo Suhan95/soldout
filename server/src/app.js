@@ -2,8 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
+import { AppError } from './utils/errors.js';
 import { UPLOADS_DIR } from './utils/upload.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
@@ -89,7 +91,13 @@ export function createApp() {
   app.use('/uploads', express.static(UPLOADS_DIR));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ success: true, app: 'SOLDOUT', status: 'ok' });
+    res.json({
+      success: true,
+      app: 'SOLDOUT',
+      status: 'ok',
+      dbConfigured: Boolean(env.mongoUri),
+      dbReadyState: mongoose.connection.readyState,
+    });
   });
 
   // Ensure MongoDB is connected on serverless cold starts before DB-backed routes run
@@ -98,7 +106,10 @@ export function createApp() {
       await connectDB();
       next();
     } catch (err) {
-      next(err);
+      if (err instanceof AppError) {
+        return next(err);
+      }
+      next(new AppError('Database unavailable. Check MONGODB_URI and MongoDB connectivity.', 503));
     }
   });
 
