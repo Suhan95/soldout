@@ -23,6 +23,10 @@ import { useAuthStore } from '../store/authStore';
 import { useToastStore } from '../store/toastStore';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+const HAS_SOCKET_SERVER =
+  Boolean(import.meta.env.VITE_SOCKET_URL) ||
+  (typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname));
 
 export default function OwnerJoinPage() {
   const navigate = useNavigate();
@@ -197,17 +201,11 @@ export default function OwnerJoinPage() {
     }
   }, [urlKey, completeEntry, runValidateKey]);
 
-  // Socket.IO watcher while waiting for approval
+  // Socket.IO + polling fallback watcher while waiting for approval
   useEffect(() => {
     if (step !== 'waiting' || !requestId) return undefined;
 
-    const socket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling'],
-      withCredentials: true,
-    });
-
-    socket.on('connect', () => {
-      socket.emit('join:watchRequest', { requestId });
+    const checkStatus = () => {
       api
         .get('/join/status', { params: { requestId } })
         .then((res) => {
@@ -226,6 +224,22 @@ export default function OwnerJoinPage() {
           }
         })
         .catch(() => {});
+    };
+
+    const pollTimer = setInterval(checkStatus, 4000);
+
+    if (!HAS_SOCKET_SERVER) {
+      return () => clearInterval(pollTimer);
+    }
+
+    const socket = io(SOCKET_URL, {
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+    });
+
+    socket.on('connect', () => {
+      socket.emit('join:watchRequest', { requestId });
+      checkStatus();
     });
 
     socket.on('owner:approved', (payload) => {
@@ -248,6 +262,7 @@ export default function OwnerJoinPage() {
     });
 
     return () => {
+      clearInterval(pollTimer);
       socket.disconnect();
     };
   }, [step, requestId, completeEntry, selectedTeam?.name]);

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
+import { connectDB } from './config/db.js';
 import { UPLOADS_DIR } from './utils/upload.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
@@ -13,8 +14,27 @@ import joinRoutes from './routes/join.routes.js';
 import liveRoutes from './routes/live.routes.js';
 import publicRoutes from './routes/public.routes.js';
 
+function getAllowedOrigins() {
+  const configured = env.clientUrl
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const vercelHosts = [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .filter(Boolean)
+    .map((host) => (host.startsWith('http') ? host : `https://${host}`));
+
+  return new Set([...configured, ...vercelHosts]);
+}
+
 export function createApp() {
   const app = express();
+
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -22,9 +42,15 @@ export function createApp() {
     })
   );
 
+  const allowedOrigins = getAllowedOrigins();
   app.use(
     cors({
-      origin: env.clientUrl.split(',').map((s) => s.trim()),
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.has(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     })
   );
@@ -63,7 +89,17 @@ export function createApp() {
   app.use('/uploads', express.static(UPLOADS_DIR));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ success: true, app: 'soldout', status: 'ok' });
+    res.json({ success: true, app: 'SOLDOUT', status: 'ok' });
+  });
+
+  // Ensure MongoDB is connected on serverless cold starts before DB-backed routes run
+  app.use('/api', async (_req, _res, next) => {
+    try {
+      await connectDB();
+      next();
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.use('/api/auth', authRoutes);
@@ -79,3 +115,6 @@ export function createApp() {
 
   return app;
 }
+
+const app = createApp();
+export default app;

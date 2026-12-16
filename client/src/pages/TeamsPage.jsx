@@ -32,6 +32,10 @@ import { downloadTeamCardPng } from '../utils/teamCardPng';
 import { playJoinRequestSound } from '../utils/sound';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+const HAS_SOCKET_SERVER =
+  Boolean(import.meta.env.VITE_SOCKET_URL) ||
+  (typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname));
 
 function formatJoinStatusLabel(team) {
   const s = team.joinStatus || (team.claimed ? 'approved' : 'not_joined');
@@ -76,10 +80,19 @@ export default function TeamsPage() {
   useEffect(() => {
     if (!auctionId) return;
     fetchTeams(auctionId).catch((err) => toast.error(err.message));
-    api
-      .get(`/auctions/${auctionId}/join-requests`)
-      .then((res) => setPendingRequestsCount(res.data.data.pendingCount || 0))
-      .catch(() => {});
+    const refreshRequestsCount = () => {
+      api
+        .get(`/auctions/${auctionId}/join-requests`)
+        .then((res) => setPendingRequestsCount(res.data.data.pendingCount || 0))
+        .catch(() => {});
+    };
+
+    refreshRequestsCount();
+
+    if (!HAS_SOCKET_SERVER) {
+      const pollId = setInterval(refreshRequestsCount, 8000);
+      return () => clearInterval(pollId);
+    }
 
     const token = localStorage.getItem('soldout_token');
     const socket = io(SOCKET_URL, {

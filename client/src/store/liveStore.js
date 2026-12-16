@@ -3,8 +3,13 @@ import { io } from 'socket.io-client';
 import { api } from '../api/client';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+const HAS_SOCKET_SERVER =
+  Boolean(import.meta.env.VITE_SOCKET_URL) ||
+  (typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname));
 
 let activeSocket = null;
+let fallbackPollTimer = null;
 let currentRoomParams = null;
 
 export function getClientSessionId() {
@@ -68,11 +73,38 @@ export const useLiveStore = create((set, get) => ({
     set({ loading: true, error: '', ownerRemovedReason: '' });
     get()
       .fetchLiveState(auctionId, options)
+      .then(() => {
+        if (!HAS_SOCKET_SERVER) {
+          set({ connected: true });
+        }
+      })
       .catch((err) => set({ loading: false, error: err.message }));
+
+    if (fallbackPollTimer) {
+      clearInterval(fallbackPollTimer);
+      fallbackPollTimer = null;
+    }
 
     if (activeSocket) {
       activeSocket.disconnect();
       activeSocket = null;
+    }
+
+    if (!HAS_SOCKET_SERVER) {
+      fallbackPollTimer = setInterval(() => {
+        if (currentRoomParams) {
+          get()
+            .fetchLiveState(currentRoomParams.auctionId, currentRoomParams)
+            .then(() => set({ connected: true }))
+            .catch((err) => {
+              if (err?.status === 401 && currentRoomParams?.role === 'owner') {
+                localStorage.removeItem('soldout_owner_session');
+                set({ ownerRemovedReason: err.message || 'Owner session ended.' });
+              }
+            });
+        }
+      }, 4500);
+      return;
     }
 
     const socket = io(SOCKET_URL, {
@@ -235,6 +267,10 @@ export const useLiveStore = create((set, get) => ({
   },
 
   disconnectFromAuction: () => {
+    if (fallbackPollTimer) {
+      clearInterval(fallbackPollTimer);
+      fallbackPollTimer = null;
+    }
     if (activeSocket) {
       if (currentRoomParams?.auctionId) {
         activeSocket.emit('auction:leaveRoom', { auctionId: currentRoomParams.auctionId });

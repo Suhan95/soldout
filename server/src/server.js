@@ -1,7 +1,7 @@
 import http from 'http';
 import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
-import { createApp } from './app.js';
+import app, { createApp } from './app.js';
 import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { Auction } from './models/Auction.js';
@@ -41,8 +41,8 @@ const ALLOWED_EMOJIS = ['👏', '🔥', '🏏', '💰', '⚡', '🎉'];
 async function bootstrap() {
   await connectDB();
 
-  const app = createApp();
-  const server = http.createServer(app);
+  const localApp = createApp();
+  const server = http.createServer(localApp);
 
   const io = new SocketIOServer(server, {
     cors: {
@@ -52,7 +52,7 @@ async function bootstrap() {
     },
   });
 
-  app.set('io', io);
+  localApp.set('io', io);
 
   io.on('connection', (socket) => {
     const joinedAuctions = new Set();
@@ -196,11 +196,15 @@ async function bootstrap() {
   });
 
   server.listen(env.port, () => {
-    console.log(`soldout server running on http://localhost:${env.port}`);
+    console.log(`SOLDOUT server running on http://localhost:${env.port}`);
   });
 }
 
-bootstrap().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  bootstrap().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;
